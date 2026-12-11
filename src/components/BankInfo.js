@@ -1,27 +1,32 @@
-export default function BankInfo({ form, handleChange }) {
+import Field from './Field';
+import Section from './Section';
+
+export default function BankInfo({ form, errors, handleChange }) {
   return (
-    <div className="form-card">
-      <h3 className="section-title">Bank Details</h3>
-      <div className="input-group">
-        <label>Account Holder Name</label>
+    <Section step="4" title="Bank details" description="Where the payment will be sent.">
+      <div className="note">
+        <strong>Important:</strong> the PAN card and the bank account / cancelled cheque must belong to the
+        same person. Payments to someone else's account can't be processed.
+      </div>
+      <Field label="Account holder name" error={errors.bankname}>
         <input name="bankname" value={form.bankname} onChange={handleChange} />
+      </Field>
+      <div className="input-row">
+        <Field label="Bank name" error={errors.bank}>
+          <input name="bank" value={form.bank} onChange={handleChange} />
+        </Field>
+        <Field label="Branch" error={errors.branch}>
+          <input name="branch" value={form.branch} onChange={handleChange} />
+        </Field>
       </div>
-      <div className="input-group">
-        <label>Bank Name</label>
-        <input name="bank" value={form.bank} onChange={handleChange} />
+      <div className="input-row">
+        <Field label="Account number" error={errors.accountNumber}>
+          <input name="accountNumber" inputMode="numeric" value={form.accountNumber} onChange={handleChange} />
+        </Field>
+        <Field label="IFSC code" error={errors.ifsc}>
+          <input name="ifsc" maxLength={11} value={form.ifsc} onChange={handleChange} placeholder="SBIN0001234" />
+        </Field>
       </div>
-      <div className="input-group">
-        <label>Branch</label>
-        <input name="branch" value={form.branch} onChange={handleChange} />
-      </div>
-      <div className="input-group">
-        <label>Account Number</label>
-        <input name="accountNumber" value={form.accountNumber} onChange={handleChange} />
-      </div>
-      <div className="input-group">
-        <label>IFSC Code</label>
-        <input name="ifsc" value={form.ifsc} onChange={handleChange} />
-      </div>
-    </div>
+    </Section>
   );
 }

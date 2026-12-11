@@ -1,0 +1,10 @@
+# Files not uploaded when deploying with `gcloud run deploy --source .`
+.gcloudignore
+.gitignore
+node_modules/
+oauth-client.json
+client_secret*.json
+.secrets/
+.env
+test.js
+get-refresh-token.js

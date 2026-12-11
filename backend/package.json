@@ -1,0 +1,19 @@
+{
+  "name": "creator-invoice-sync",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloud Run function: saves creator invoices to Google Drive and logs a row in the finance Google Sheet",
+  "main": "index.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "functions-framework --target=submit",
+    "token": "node get-refresh-token.js",
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "@google-cloud/functions-framework": "^5.0.5",
+    "@googleapis/drive": "^28.0.0",
+    "@googleapis/sheets": "^18.3.0",
+    "google-auth-library": "^11.4.0"
+  }
+}

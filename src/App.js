@@ -1,191 +1,230 @@
-import React, { useState } from 'react';
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import React, { useEffect, useState } from 'react';
 
 import PersonalInfo from './components/PersonalInfo';
+import ServicesSection from './components/ServicesSection';
+import GstInfo from './components/GstInfo';
 import BankInfo from './components/BankInfo';
 import UploadSection from './components/UploadSection';
+import AmountSummary from './components/AmountSummary';
+import { COMPANIES, itemsSubtotal, newServiceItem } from './lib/constants';
+import { calculateTax } from './lib/tax';
+import { validate } from './lib/validate';
+import { prepareAttachment, prepareImage } from './lib/files';
+import { buildInvoicePdf } from './lib/pdf';
+import { lookupPincode } from './lib/pincode';
+import { buildFinancePayload, isFinanceSyncConfigured, sendToFinance } from './lib/finance';
 import './App.css';
 
+const INITIAL_FORM = {
+  company: '',
+  name: '',
+  addressLine: '',
+  city: '',
+  state: '',
+  pincode: '',
+  pan: '',
+  product: '',
+  items: [newServiceItem()],
+  gstRegistered: false,
+  gstin: '',
+  gstCertificate: null,
+  bankname: '',
+  bank: '',
+  branch: '',
+  accountNumber: '',
+  ifsc: '',
+  signature: null,
+  panCard: null,
+  cheque: null,
+};
+
+const PINCODE_RE = /^[1-9][0-9]{5}$/;
+
+const UPPERCASE_FIELDS = ['pan', 'ifsc', 'gstin'];
+
+const makeInvoiceNumber = (date) => {
+  const pad = (x) => String(x).padStart(2, '0');
+  const stamp = `${String(date.getFullYear()).slice(-2)}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `INV-${stamp}-${rand}`;
+};
+
+const safeFileName = (s) => s.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
+
+const withoutKeys = (obj, test) => Object.fromEntries(Object.entries(obj).filter(([k]) => !test(k)));
+
 export default function InvoiceGenerator() {
-  const [form, setForm] = useState({
-    name: '',
-    address: '',
-    pan: '',
-    amount: '',
-    product: '',
-    accountNumber: '',
-    bankname: '',
-    branch: '',
-    bank: '',
-    ifsc: '',
-    company: '',
-    signature: null,
-    cheque: null,
-  });
+  const [form, setForm] = useState(INITIAL_FORM);
+  const [errors, setErrors] = useState({}); // only filled after a submit attempt
+  const [status, setStatus] = useState(null); // { type: 'info' | 'success' | 'warn' | 'error', message }
+  const [busy, setBusy] = useState(false);
+  const [pendingUpload, setPendingUpload] = useState(null);
+  const [pinLookup, setPinLookup] = useState(null); // null | 'loading' | 'found' | 'notfound' | 'error'
+
+  const company = COMPANIES[form.company];
+  const tax = calculateTax(
+    itemsSubtotal(form.items),
+    form.gstRegistered ? form.gstin : null,
+    company ? company.gst : COMPANIES.mCaffeine.gst,
+  );
+
+  const clearError = (key) => setErrors((prev) => (prev[key] ? withoutKeys(prev, (k) => k === key) : prev));
 
   const handleChange = (e) => {
-    const { name, value, files } = e.target;
-    if (name === 'signature' || name === 'cheque') {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setForm((prev) => ({ ...prev, [name]: e.target.result }));
-      };
-      reader.readAsDataURL(files[0]);
-    } else {
-      setForm((prev) => ({ ...prev, [name]: value }));
-    }
+    const { name, value, type, checked, files } = e.target;
+    let next;
+    if (type === 'checkbox') next = checked;
+    else if (type === 'file') next = files[0] || null;
+    else if (UPPERCASE_FIELDS.includes(name)) next = value.toUpperCase().trim();
+    else next = value;
+    setForm((prev) => ({ ...prev, [name]: next }));
+    clearError(name);
   };
 
+  const updateItem = (index, field, value) => {
+    setForm((prev) => ({
+      ...prev,
+      items: prev.items.map((it, i) => (i === index ? { ...it, [field]: value } : it)),
+    }));
+    clearError(`items.${index}.${field}`);
+    if (field === 'service') clearError(`items.${index}.details`);
+  };
 
-     
-  const generateInvoiceNumber = async (sheetName) => {
+  const addItem = () => setForm((prev) => ({ ...prev, items: [...prev.items, newServiceItem()] }));
+
+  const removeItem = (index) => {
+    setForm((prev) => ({ ...prev, items: prev.items.filter((_, i) => i !== index) }));
+    // Row indexes shift after a removal, so drop all service-row errors; they reappear on the next submit.
+    setErrors((prev) => withoutKeys(prev, (k) => k.startsWith('items.')));
+  };
+
+  const upload = async (payload) => {
+    setBusy(true);
+    setStatus({ type: 'info', message: 'Saving your invoice…' });
     try {
-      // Replace with logic to fetch last invoice number from Sheets if needed
-      return `INV-${Date.now().toString().slice(-6)}`;
+      await sendToFinance(payload);
+      setPendingUpload(null);
+      setStatus({ type: 'success', message: 'Done! Your invoice has been downloaded. Please share it with the team over email, since finance can only process it after internal approval.' });
     } catch (err) {
-      console.error('Invoice generation failed:', err);
-      return `INV-${Date.now().toString().slice(-6)}`;
+      console.error('Finance upload failed:', err);
+      setPendingUpload(payload);
+      setStatus({
+        type: 'error',
+        message: `Your invoice was downloaded, but saving a copy for our records failed (${err.message}). Please retry.`,
+      });
+    } finally {
+      setBusy(false);
     }
   };
 
-  const generatePDF = async () => {
-    const requiredFields = [
-      'name', 'address', 'pan', 'amount', 'product', 'accountNumber',
-      'bankname', 'branch', 'bank', 'ifsc', 'company', 'signature', 'cheque'
-    ];
-
-    const missing = requiredFields.filter((key) => !form[key]);
-    if (missing.length > 0) {
-      alert(`Please fill in:\n${missing.join('\n')}`);
+  const generate = async () => {
+    const found = validate(form);
+    setErrors(found);
+    setStatus(null);
+    if (Object.keys(found).length) {
+      requestAnimationFrame(() =>
+        document.querySelector('.has-error')?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+      );
       return;
     }
 
-    
+    setBusy(true);
     try {
-      const sheetName = form.company === 'mCaffeine' ? 'mCaffeine' : 'Hyphen';
-      const invoiceNumber = await generateInvoiceNumber(sheetName);
+      const invoiceDate = new Date();
+      const invoiceNumber = makeInvoiceNumber(invoiceDate);
+      const [signature, panCard, cheque, gstCertificate] = await Promise.all([
+        form.signature ? prepareImage(form.signature, { maxDim: 600, type: 'image/png', trim: true }) : null,
+        prepareImage(form.panCard),
+        prepareImage(form.cheque),
+        form.gstRegistered && form.gstCertificate ? prepareAttachment(form.gstCertificate) : null,
+      ]);
 
-      const companyDetails = {
-        mCaffeine: {
-          name: 'PEP TECHNOLOGIES PRIVATE LIMITED',
-          address: '3RD FLOOR, A1 304, Kanakia Boomerang,\nChandivali Road,\nYadav Nagar, Mumbai Suburban, Maharashtra, 400072',
-          gst: '27AAICP2804J2ZB',
-          pan: 'AAICP2804J',
-        },
-        Hyphen: {
-          name: 'KREATIVE BEAUTY PRIVATE LIMITED',
-          address: '3RD Floor, A WING - 304, Kanakia Boomerang,\nChandivali Road,\nYadav Nagar, Mumbai Suburban, Maharashtra, 400072',
-          gst: '27AAJCK9697FIZS',
-          pan: 'AAFCT6601C',
-        },
-      };
+      const doc = buildInvoicePdf({ form, company, tax, invoiceNumber, invoiceDate, signature, panCard, cheque, gstCertificate });
+      doc.save(`Invoice_${invoiceNumber}_${safeFileName(form.name)}.pdf`);
 
-      const doc = new jsPDF();
-      let y = 25;
-
-      doc.setFont(undefined, 'bold');
-      doc.text('INVOICE FOR SERVICES PROVIDED', 55, y);
-      y += 15;
-
-      doc.setFont(undefined, 'normal');
-      doc.setFontSize(12);
-      doc.text(`Name: ${form.name}`, 20, y);
-      doc.text(`Address: ${form.address}`, 20, y + 8);
-      doc.text(`PAN No: ${form.pan}`, 20, y + 16);
-      doc.text(`Invoice Number: ${invoiceNumber}`, 120, y);
-      doc.text(`Invoice Date: ${new Date().toLocaleDateString()}`, 120, y + 10);
-
-      y += 40;
-      const company = companyDetails[form.company];
-      doc.text(`To`, 20, y);
-      y += 8;
-      doc.text(company.name, 20, y);
-      y += 8;
-      doc.text(doc.splitTextToSize(company.address, 180), 20, y);
-      y += 20;
-      doc.text(`GST: ${company.gst}`, 20, y);
-      doc.text(`PAN: ${company.pan}`, 20, y + 6);
-
-      y += 20;
-      autoTable(doc, {
-        startY: y,
-        head: [['S. No.', 'Service Description', 'Units/Posts (Nos.)', 'Rate (Rs.)', 'Amount (Rs.)']],
-        body: [['1', 'Reel', '1', form.amount, form.amount]],
-        styles: { fontSize: 10 },
-        theme: 'grid',
+      if (!isFinanceSyncConfigured()) {
+        setStatus({ type: 'warn', message: 'Done! Your invoice has been downloaded. Please share it with the team over email, since finance can only process it after internal approval.' });
+        setBusy(false);
+        return;
+      }
+      const payload = buildFinancePayload({
+        form, tax, invoiceNumber, invoiceDate,
+        pdfDataUrl: doc.output('datauristring'),
+        signature, panCard, cheque, gstCertificate,
       });
-
-      const formatINR = (num) => Number(num).toLocaleString('en-IN');
-      const tableY = doc.lastAutoTable.finalY + 10;
-      doc.text(`Total Amount to be paid: INR ${formatINR(form.amount)}`, 70, tableY);
-
-      let y2 = tableY + 20;
-      doc.setFont(undefined, 'bold');
-      doc.text(`Service Provider Details:`, 20, y2);
-      y2 += 6;
-      doc.setFont(undefined, 'normal');
-      doc.text(`Service Description: Content creation for ${form.product}`, 20, y2);
-
-      y2 += 14;
-      doc.setFont(undefined, 'bold');
-      doc.text(`Banking Details:`, 20, y2);
-      doc.setFont(undefined, 'normal');
-      doc.text(`Account Holder Name: ${form.bankname}`, 20, y2 + 6);
-      doc.text(`Bank Name: ${form.bank}`, 20, y2 + 12);
-      doc.text(`Bank Branch: ${form.branch}`, 20, y2 + 18);
-      doc.text(`Account No.: ${form.accountNumber}`, 20, y2 + 24);
-      doc.text(`IFSC Code: ${form.ifsc}`, 20, y2 + 30);
-
-      if (form.signature) {
-        doc.text(`Signature:`, 160, y2 + 30);
-        doc.addImage(form.signature, 'PNG', 160, y2 + 35, 30, 20);
-      }
-
-      const savePDF = async () => {
-        doc.save(`Invoice_${invoiceNumber}_${form.name}.pdf`);
-        // await writeToSheet(invoiceNumber); 
-      };
-
-      if (form.cheque) {
-        const img = new Image();
-        img.src = form.cheque;
-        img.onload = () => {
-          const width = doc.internal.pageSize.getWidth() - 40;
-          const height = (width * img.height) / img.width;
-
-          doc.addPage();
-          doc.setFontSize(14);
-          doc.text('Attached Document (Cancelled Cheque / Passbook)', 20, 20);
-          doc.addImage(img, 'PNG', 20, 30, width, height);
-
-          savePDF();
-        };
-        img.onerror = () => {
-          alert('⚠️ Failed to load cheque image. Saving PDF without attachment.');
-          savePDF();
-        };
-      } else {
-        savePDF();
-      }
+      await upload(payload);
     } catch (err) {
-      console.error('PDF generation failed:', err);
-      alert('❌ Failed to generate invoice.');
+      console.error('Invoice generation failed:', err);
+      setStatus({ type: 'error', message: `Failed to generate invoice: ${err.message}` });
+      setBusy(false);
     }
   };
 
+  // Autofill city + state once a full pincode is typed. Creators can still edit both.
+  useEffect(() => {
+    if (!PINCODE_RE.test(form.pincode)) {
+      setPinLookup(null);
+      return undefined;
+    }
+    let cancelled = false;
+    setPinLookup('loading');
+    lookupPincode(form.pincode)
+      .then((place) => {
+        if (cancelled) return;
+        if (!place) {
+          setPinLookup('notfound');
+          return;
+        }
+        setForm((prev) => ({ ...prev, city: place.city, state: place.state || prev.state }));
+        setErrors((prev) => withoutKeys(prev, (k) => k === 'city' || (k === 'state' && place.state)));
+        setPinLookup('found');
+      })
+      .catch(() => !cancelled && setPinLookup('error'));
+    return () => {
+      cancelled = true;
+    };
+  }, [form.pincode]);
+
+  const errorCount = Object.keys(errors).length;
+  const sectionProps = { form, errors, handleChange };
+
   return (
-    <div className="invoice-generator-container">
-      <h1 className="page-title">Invoice Generator for Creators</h1>
-      <h2 className="page-subtitle">Partnered with mCaffeine & Hyphen</h2>
-      <PersonalInfo form={form} handleChange={handleChange} />
-      <BankInfo form={form} handleChange={handleChange} />
-      <UploadSection handleChange={handleChange} />
-      <div className="form-card generate-btn-card">
-        <button onClick={generatePDF}>
-          Generate Invoice
-        </button>
-      </div>
+    <div className="app">
+      <header className="page-header">
+        <h1>Tax Invoice Generator</h1>
+        <p>For creator collaborations with mCaffeine, Drip and Dip &amp; Hyphen</p>
+      </header>
+      <main className="layout">
+        <div className="form-col">
+          <PersonalInfo {...sectionProps} pinLookup={pinLookup} />
+          <ServicesSection {...sectionProps} updateItem={updateItem} addItem={addItem} removeItem={removeItem} />
+          <GstInfo {...sectionProps} />
+          <BankInfo {...sectionProps} />
+          <UploadSection {...sectionProps} />
+        </div>
+
+        <aside className="side-col">
+          <div className="side-sticky">
+            <AmountSummary form={form} tax={tax} />
+            {errorCount > 0 && (
+              <div className="status error">
+                {errorCount === 1 ? '1 field needs' : `${errorCount} fields need`} attention. They're highlighted in red.
+              </div>
+            )}
+            {status && <div className={`status ${status.type}`}>{status.message}</div>}
+            {pendingUpload ? (
+              <button className="btn btn-primary" onClick={() => upload(pendingUpload)} disabled={busy}>
+                {busy ? 'Sending…' : 'Retry sending to finance'}
+              </button>
+            ) : (
+              <button className="btn btn-primary" onClick={generate} disabled={busy}>
+                {busy ? 'Working…' : 'Generate invoice'}
+              </button>
+            )}
+            <p className="side-note">Your PDF downloads right away. Email it to your point of contact at the brand for approval.</p>
+          </div>
+        </aside>
+      </main>
     </div>
   );
 }
