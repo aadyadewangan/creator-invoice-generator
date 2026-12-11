@@ -140,9 +140,10 @@ export default function InvoiceGenerator() {
       ]);
 
       const doc = buildInvoicePdf({ form, company, tax, invoiceNumber, invoiceDate, signature, panCard, cheque, gstCertificate });
-      doc.save(`Invoice_${invoiceNumber}_${safeFileName(form.name)}.pdf`);
+      const fileName = `Invoice_${invoiceNumber}_${safeFileName(form.name)}.pdf`;
 
       if (!isFinanceSyncConfigured()) {
+        doc.save(fileName);
         setStatus({ type: 'warn', message: 'Done! Your invoice has been downloaded. Please share it with the team over email, since finance can only process it after internal approval.' });
         setBusy(false);
         return;
@@ -152,7 +153,10 @@ export default function InvoiceGenerator() {
         pdfDataUrl: doc.output('datauristring'),
         signature, panCard, cheque, gstCertificate,
       });
+      // Upload before downloading: on phones the download can open the PDF and leave
+      // the page, which would cancel an upload still in progress.
       await upload(payload);
+      doc.save(fileName);
     } catch (err) {
       console.error('Invoice generation failed:', err);
       setStatus({ type: 'error', message: `Failed to generate invoice: ${err.message}` });
