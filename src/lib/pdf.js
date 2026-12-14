@@ -212,12 +212,6 @@ export function buildInvoicePdf({ form, company, tax, invoiceNumber, invoiceDate
     wy += note.length * 4 + 2;
   }
 
-  y = Math.max(totalsBottom, wy) + 10;
-  if (y > H - 75) {
-    doc.addPage();
-    y = 20;
-  }
-
   // ── Bank details (left) ──
   const bankW = 108;
   const bankRows = [
@@ -228,6 +222,17 @@ export function buildInvoicePdf({ form, company, tax, invoiceNumber, invoiceDate
     ['IFSC', form.ifsc],
   ];
   const bankH = 12 + bankRows.length * 5.5;
+
+  // Place the bank + signatory block in the free space below the totals: half the
+  // spare room goes above it, so short invoices don't end in a big empty gap.
+  y = Math.max(totalsBottom, wy) + 10;
+  const lowestY = H - 28 - bankH; // keeps clear of the footer line
+  if (y > lowestY) {
+    doc.addPage();
+    y = 20;
+  } else {
+    y += (lowestY - y) / 2;
+  }
   doc.setFillColor(...PANEL);
   doc.setDrawColor(...BORDER);
   doc.roundedRect(M, y, bankW, bankH, 2, 2, 'FD');
@@ -246,35 +251,46 @@ export function buildInvoicePdf({ form, company, tax, invoiceNumber, invoiceDate
     doc.text(doc.splitTextToSize(v, bankW - 38)[0], M + 34, ry);
   });
 
-  // ── Signature panel (right) — same height as the bank box ──
+  // ── Signatory (right) ──
   const sigX = M + bankW + 8;
   const sigW = W - M - sigX;
   const cx = sigX + sigW / 2;
-  const lineY = y + bankH - 11;
-  doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(...BORDER);
-  doc.roundedRect(sigX, y, sigW, bankH, 2, 2, 'FD');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  doc.setTextColor(...MUTED);
-  doc.text(doc.splitTextToSize(`FOR ${form.name.toUpperCase()}`, sigW - 8)[0], sigX + 4, y + 6);
   if (signature) {
-    // Signature sits on the line, centred, inside the space between the label and the line.
+    // Boxed panel, same height as the bank box, with the signature on the line.
+    const lineY = y + bankH - 11;
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(...BORDER);
+    doc.roundedRect(sigX, y, sigW, bankH, 2, 2, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...MUTED);
+    doc.text(doc.splitTextToSize(`FOR ${form.name.toUpperCase()}`, sigW - 8)[0], sigX + 4, y + 6);
     const { w, h } = fit(signature.width, signature.height, sigW - 12, lineY - (y + 9) - 1);
     doc.addImage(signature.dataUrl, imgFormat(signature.mimeType), cx - w / 2, lineY - h - 0.5, w, h);
+    doc.setDrawColor(...MUTED);
+    doc.setLineWidth(0.3);
+    doc.line(sigX + 6, lineY, sigX + sigW - 6, lineY);
+    doc.setLineWidth(0.2);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(...DARK);
+    doc.text('Authorised Signatory', cx, lineY + 4.5, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(...MUTED);
+    doc.text(`PAN: ${form.pan}`, cx, lineY + 8.5, { align: 'center' });
+  } else {
+    // No signature uploaded: just the name and PAN, level with the middle of the bank box.
+    const midY = y + bankH / 2;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(...DARK);
+    doc.text(doc.splitTextToSize(form.name, sigW - 4)[0], cx, midY, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(...MUTED);
+    doc.text(`PAN: ${form.pan}`, cx, midY + 5, { align: 'center' });
   }
-  doc.setDrawColor(...MUTED);
-  doc.setLineWidth(0.3);
-  doc.line(sigX + 6, lineY, sigX + sigW - 6, lineY);
-  doc.setLineWidth(0.2);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(...DARK);
-  doc.text('Authorised Signatory', cx, lineY + 4.5, { align: 'center' });
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(...MUTED);
-  doc.text(`PAN: ${form.pan}`, cx, lineY + 8.5, { align: 'center' });
 
   // ── Footer ──
   doc.setDrawColor(...BORDER);
