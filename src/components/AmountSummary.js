@@ -1,6 +1,25 @@
 import { formatINR } from '../lib/format';
 
-export default function AmountSummary({ form, tax }) {
+export default function AmountSummary({ form, tax, uploading }) {
+  if (uploading) {
+    const amount = Number(form.ownAmount) || 0;
+    return (
+      <div className="summary">
+        <h3>Invoice summary</h3>
+        <div className="summary-meta">
+          <span>Billed to</span>
+          <strong>{form.company || '—'}</strong>
+        </div>
+        <p className="summary-empty">
+          {form.ownInvoice ? `Your invoice: ${form.ownInvoice.name}` : 'Upload your invoice to submit it.'}
+        </p>
+        <div className="summary-total">
+          <span>Invoice total</span>
+          <strong>Rs. {formatINR(amount)}</strong>
+        </div>
+      </div>
+    );
+  }
   const lines = form.items.filter((it) => Number(it.qty) > 0 && Number(it.rate) > 0);
   return (
     <div className="summary">

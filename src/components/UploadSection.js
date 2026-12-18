@@ -2,14 +2,20 @@ import Field from './Field';
 import FileInput from './FileInput';
 import Section from './Section';
 
-export default function UploadSection({ form, errors, handleChange }) {
+export default function UploadSection({ step, form, errors, handleChange }) {
+  const existing = form.creatorType === 'existing';
+  const opt = (label) => (existing ? <>{label} <span className="optional">Optional</span></> : label);
   return (
     <Section
-      step="5"
+      step={step}
       title="Documents"
-      description="Attached to your invoice. The PAN card and cheque must be in the same person's name."
+      description={
+        existing
+          ? 'Upload only if your PAN or bank account has changed. Both must be in the same name.'
+          : "Attached to your invoice. The PAN card and cheque must be in the same person's name."
+      }
     >
-      <Field label="PAN card" error={errors.panCard}>
+      <Field label={opt('PAN card')} error={errors.panCard}>
         <FileInput
           name="panCard"
           accept="image/jpeg,image/png"
@@ -18,7 +24,7 @@ export default function UploadSection({ form, errors, handleChange }) {
           onChange={handleChange}
         />
       </Field>
-      <Field label="Cancelled cheque (preferred) or passbook" error={errors.cheque}>
+      <Field label={opt('Cancelled cheque (preferred) or passbook')} error={errors.cheque}>
         <FileInput
           name="cheque"
           accept="image/jpeg,image/png"
@@ -27,6 +33,7 @@ export default function UploadSection({ form, errors, handleChange }) {
           onChange={handleChange}
         />
       </Field>
+      {form.invoiceSource === 'generate' && (
       <Field label={<>Signature <span className="optional">Optional</span></>}>
         <FileInput
           name="signature"
@@ -36,6 +43,7 @@ export default function UploadSection({ form, errors, handleChange }) {
           onChange={handleChange}
         />
       </Field>
+      )}
     </Section>
   );
 }

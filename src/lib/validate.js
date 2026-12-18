@@ -6,24 +6,37 @@ const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const PINCODE_RE = /^[1-9][0-9]{5}$/;
 const ACCOUNT_RE = /^[0-9]{9,18}$/;
 
-const REQUIRED = [
-  'company', 'name', 'addressLine', 'city', 'state', 'pincode', 'pan', 'product',
-  'bankname', 'bank', 'branch', 'accountNumber', 'ifsc', 'panCard', 'cheque',
-];
+const ALWAYS_REQUIRED = ['company', 'name', 'addressLine', 'city', 'state', 'pincode', 'product'];
+// New creators must give these. Existing creators may skip them (we have them on file),
+// but anything they do type in is still format-checked.
+const NEW_CREATOR_REQUIRED = ['pan', 'bankname', 'bank', 'branch', 'accountNumber', 'ifsc', 'panCard', 'cheque'];
 
 const isEmpty = (v) => !v || (typeof v === 'string' && !v.trim());
 
 /** Returns { fieldName: message }. Service rows use keys like "items.0.rate". */
 export function validate(form) {
   const errors = {};
-  REQUIRED.forEach((key) => {
+  const existing = form.creatorType === 'existing';
+  const uploading = form.invoiceSource === 'upload';
+
+  const required = existing ? ALWAYS_REQUIRED : [...ALWAYS_REQUIRED, ...NEW_CREATOR_REQUIRED];
+  required.forEach((key) => {
     if (isEmpty(form[key])) errors[key] = 'Required';
   });
 
-  if (!errors.pan && !PAN_RE.test(form.pan)) errors.pan = 'Invalid PAN (format: ABCDE1234F)';
-  if (!errors.ifsc && !IFSC_RE.test(form.ifsc)) errors.ifsc = 'Invalid IFSC (format: SBIN0001234)';
-  if (!errors.pincode && !PINCODE_RE.test(form.pincode)) errors.pincode = 'Must be 6 digits';
-  if (!errors.accountNumber && !ACCOUNT_RE.test(form.accountNumber)) errors.accountNumber = 'Must be 9–18 digits';
+  const check = (key, re, message) => {
+    if (!errors[key] && !isEmpty(form[key]) && !re.test(form[key])) errors[key] = message;
+  };
+  check('pan', PAN_RE, 'Invalid PAN (format: ABCDE1234F)');
+  check('ifsc', IFSC_RE, 'Invalid IFSC (format: SBIN0001234)');
+  check('pincode', PINCODE_RE, 'Must be 6 digits');
+  check('accountNumber', ACCOUNT_RE, 'Must be 9–18 digits');
+
+  if (uploading) {
+    if (!form.ownInvoice) errors.ownInvoice = 'Upload your invoice';
+    if (!(Number(form.ownAmount) > 0)) errors.ownAmount = 'Enter the invoice total';
+    return errors;
+  }
 
   form.items.forEach((item, i) => {
     if (isEmpty(item.service)) errors[`items.${i}.service`] = 'Required';

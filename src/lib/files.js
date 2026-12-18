@@ -79,9 +79,9 @@ export async function prepareImage(file, { maxDim = 1600, type = 'image/jpeg', q
 }
 
 /** Images are compressed; PDFs are passed through as-is (upload only, not embedded). */
-export async function prepareAttachment(file) {
+export async function prepareAttachment(file, label = 'PDF') {
   if (file.type === 'application/pdf') {
-    if (file.size > MAX_PDF_BYTES) throw new Error('GST certificate PDF must be under 5 MB');
+    if (file.size > MAX_PDF_BYTES) throw new Error(`${label} must be under 5 MB`);
     return { dataUrl: await readAsDataURL(file), mimeType: 'application/pdf', isImage: false };
   }
   return prepareImage(file);

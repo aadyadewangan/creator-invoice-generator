@@ -65,8 +65,12 @@ function addAttachmentPage(doc, title, subtitle, image) {
 /** PAN card and cheque on one page, so finance can check they're in the same name. */
 function addKycPage(doc, form, panCard, cheque) {
   const docs = [
-    ['PAN Card', `PAN: ${form.pan}`, panCard],
-    ['Cancelled Cheque / Passbook', `Account holder: ${form.bankname}  |  A/c ${form.accountNumber}`, cheque],
+    ['PAN Card', form.pan ? `PAN: ${form.pan}` : '', panCard],
+    [
+      'Cancelled Cheque / Passbook',
+      [form.bankname && `Account holder: ${form.bankname}`, form.accountNumber && `A/c ${form.accountNumber}`].filter(Boolean).join('  |  '),
+      cheque,
+    ],
   ].filter(([, , img]) => img);
   if (!docs.length) return;
   doc.addPage();
@@ -132,7 +136,7 @@ export function buildInvoicePdf({ form, company, tax, invoiceNumber, invoiceDate
   const fromLines = [
     form.addressLine,
     `${form.city}, ${form.state} - ${form.pincode}`,
-    `PAN: ${form.pan}`,
+    ...(form.pan ? [`PAN: ${form.pan}`] : []),
     form.gstRegistered ? `GSTIN: ${form.gstin}` : 'GSTIN: Not registered',
   ];
   const toLines = [...company.addressLines, `GSTIN: ${company.gst}`, `PAN: ${company.pan}`];
@@ -214,14 +218,15 @@ export function buildInvoicePdf({ form, company, tax, invoiceNumber, invoiceDate
 
   // ── Bank details (left) ──
   const bankW = 108;
+  // Existing creators may leave bank details out (finance already has them).
   const bankRows = [
     ['Account Holder', form.bankname],
     ['Bank', form.bank],
     ['Branch', form.branch],
     ['Account No.', form.accountNumber],
     ['IFSC', form.ifsc],
-  ];
-  const bankH = 12 + bankRows.length * 5.5;
+  ].filter(([, v]) => v && v.trim());
+  const bankH = bankRows.length ? 12 + bankRows.length * 5.5 : 20;
 
   // Place the bank + signatory block in the free space below the totals: half the
   // spare room goes above it, so short invoices don't end in a big empty gap.
@@ -241,6 +246,11 @@ export function buildInvoicePdf({ form, company, tax, invoiceNumber, invoiceDate
   doc.setTextColor(...MUTED);
   doc.text('BANK DETAILS FOR PAYMENT', M + 4, y + 6);
   doc.setFontSize(9.5);
+  if (!bankRows.length) {
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...DARK);
+    doc.text(doc.splitTextToSize('As per the bank details already on file with the brand.', bankW - 8), M + 4, y + 14);
+  }
   bankRows.forEach(([k, v], i) => {
     const ry = y + 12.5 + i * 5.5;
     doc.setFont('helvetica', 'normal');
@@ -278,7 +288,7 @@ export function buildInvoicePdf({ form, company, tax, invoiceNumber, invoiceDate
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(...MUTED);
-    doc.text(`PAN: ${form.pan}`, cx, lineY + 8.5, { align: 'center' });
+    if (form.pan) doc.text(`PAN: ${form.pan}`, cx, lineY + 8.5, { align: 'center' });
   } else {
     // No signature uploaded: just the name and PAN, level with the middle of the bank box.
     const midY = y + bankH / 2;
@@ -289,7 +299,7 @@ export function buildInvoicePdf({ form, company, tax, invoiceNumber, invoiceDate
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(...MUTED);
-    doc.text(`PAN: ${form.pan}`, cx, midY + 5, { align: 'center' });
+    if (form.pan) doc.text(`PAN: ${form.pan}`, cx, midY + 5, { align: 'center' });
   }
 
   // ── Footer ──

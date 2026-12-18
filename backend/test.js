@@ -32,6 +32,7 @@ const payload = {
     gstRegistered: 'No', gstin: '', product: 'Body Wash', services: 'Instagram Reel x1 @ Rs.20000',
     taxable: 20000, cgst: 0, sgst: 0, igst: 0, gstTotal: 0, total: 20000,
     bankname: 'Test Creator', bank: 'HDFC Bank', branch: 'Bandra', accountNumber: '00012345678901', ifsc: 'HDFC0000123',
+    creatorType: 'Existing', invoiceSource: 'Generated here', creatorInvoiceNumber: '',
   },
   files: {
     invoicePdf: { fileName: 'Invoice.pdf', mimeType: 'application/pdf', base64: pdf },
@@ -57,7 +58,8 @@ const payload = {
   assert.ok(col('Invoice PDF').startsWith('=HYPERLINK("https://drive.google.com/'));
   assert.strictEqual(col('GST Certificate'), '');
   assert.match(col('Submitted At'), /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
-  console.log('ok  save: folders, 3 uploads, 31-column row');
+  assert.strictEqual(col('Creator Type'), "'Existing");
+  console.log(`ok  save: folders, 3 uploads, ${COLUMNS.length}-column row`);
 
   // 2. Rejects bad input
   await assert.rejects(saveInvoice({ record: { ...payload.record, invoiceNumber: '=EVIL()' }, files: payload.files }, c), /Invalid invoice number/);

@@ -7,7 +7,9 @@ import { validate } from './lib/validate';
 test('renders the generator form', () => {
   render(<App />);
   expect(screen.getByText(/Brand & personal details/i)).toBeInTheDocument();
-  expect(screen.getByText('Drip and Dip')).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: 'Drip and Dip' })).toBeInTheDocument();
+  expect(screen.getByText('Existing creator')).toBeInTheDocument();
+  expect(screen.getByText('Upload my own invoice')).toBeInTheDocument();
 });
 
 test('adds 18% GST only when a GSTIN is given', () => {
@@ -43,4 +45,22 @@ test('pincode lookup maps India Post names onto the state list', async () => {
   expect(await lookupPincode('396210')).toEqual({ city: 'Daman', state: 'Dadra and Nagar Haveli and Daman and Diu' });
   expect(await lookupPincode('190001')).toEqual({ city: 'Srinagar', state: 'Jammu and Kashmir' });
   expect(await lookupPincode('999999')).toBeNull();
+});
+
+const BASE = { company: 'Hyphen', name: 'A', addressLine: 'x', city: 'y', state: 'Goa', pincode: '403001', product: 'p', gstRegistered: false };
+
+test('existing creators can skip PAN and bank details, but what they type is still checked', () => {
+  const items = [{ service: 'Instagram Reel', qty: '1', rate: '5000', details: '' }];
+  expect(validate({ ...BASE, creatorType: 'existing', invoiceSource: 'generate', items })).toEqual({});
+  expect(validate({ ...BASE, creatorType: 'existing', invoiceSource: 'generate', items, pan: 'BAD', ifsc: 'X' }))
+    .toEqual({ pan: 'Invalid PAN (format: ABCDE1234F)', ifsc: 'Invalid IFSC (format: SBIN0001234)' });
+  const newErrs = validate({ ...BASE, creatorType: 'new', invoiceSource: 'generate', items });
+  expect(Object.keys(newErrs).sort()).toEqual(['accountNumber', 'bank', 'bankname', 'branch', 'cheque', 'ifsc', 'pan', 'panCard']);
+});
+
+test('uploading an own invoice needs the file and total, not service rows', () => {
+  const items = [{ service: '', qty: '0', rate: '', details: '' }];
+  expect(validate({ ...BASE, creatorType: 'existing', invoiceSource: 'upload', items }))
+    .toEqual({ ownInvoice: 'Upload your invoice', ownAmount: 'Enter the invoice total' });
+  expect(validate({ ...BASE, creatorType: 'existing', invoiceSource: 'upload', items, ownInvoice: {}, ownAmount: '12000' })).toEqual({});
 });

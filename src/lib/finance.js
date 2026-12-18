@@ -13,8 +13,16 @@ const toUpload = (baseName, prepared) => {
   return { fileName: `${baseName}.${EXT[prepared.mimeType] || 'bin'}`, mimeType: prepared.mimeType, base64 };
 };
 
-export function buildFinancePayload({ form, tax, invoiceNumber, invoiceDate, pdfDataUrl, signature, panCard, cheque, gstCertificate }) {
+/**
+ * One sheet row + the files for Drive. `invoiceFile` is the generated PDF, or the
+ * creator's own invoice (PDF or image) when they chose to upload one.
+ */
+export function buildFinancePayload({ form, tax, invoiceNumber, invoiceDate, invoiceFile, signature, panCard, cheque, gstCertificate }) {
   const tag = `${invoiceNumber} - ${form.name}`;
+  const uploaded = form.invoiceSource === 'upload';
+  const money = uploaded
+    ? { taxable: '', cgst: '', sgst: '', igst: '', gstTotal: '', total: Number(form.ownAmount) }
+    : { taxable: tax.taxable, cgst: tax.cgst, sgst: tax.sgst, igst: tax.igst, gstTotal: tax.gstTotal, total: tax.total };
   return {
     record: {
       invoiceNumber,
@@ -26,26 +34,26 @@ export function buildFinancePayload({ form, tax, invoiceNumber, invoiceDate, pdf
       state: form.state,
       pincode: form.pincode,
       pan: form.pan,
-      gstRegistered: form.gstRegistered ? 'Yes' : 'No',
-      gstin: form.gstRegistered ? form.gstin : '',
+      gstRegistered: uploaded ? '' : form.gstRegistered ? 'Yes' : 'No',
+      gstin: !uploaded && form.gstRegistered ? form.gstin : '',
       product: form.product,
-      services: form.items
-        .map((it) => `${it.service}${it.details ? ` (${it.details})` : ''} x${it.qty} @ Rs.${it.rate}`)
-        .join('; '),
-      taxable: tax.taxable,
-      cgst: tax.cgst,
-      sgst: tax.sgst,
-      igst: tax.igst,
-      gstTotal: tax.gstTotal,
-      total: tax.total,
+      services: uploaded
+        ? ''
+        : form.items
+          .map((it) => `${it.service}${it.details ? ` (${it.details})` : ''} x${it.qty} @ Rs.${it.rate}`)
+          .join('; '),
+      ...money,
       bankname: form.bankname,
       bank: form.bank,
       branch: form.branch,
       accountNumber: form.accountNumber,
       ifsc: form.ifsc,
+      creatorType: form.creatorType === 'existing' ? 'Existing' : 'New',
+      invoiceSource: uploaded ? 'Uploaded by creator' : 'Generated here',
+      creatorInvoiceNumber: uploaded ? form.ownInvoiceNumber : '',
     },
     files: {
-      invoicePdf: toUpload(`Invoice ${tag}`, { dataUrl: pdfDataUrl, mimeType: 'application/pdf' }),
+      invoicePdf: toUpload(uploaded ? `Creator Invoice ${tag}` : `Invoice ${tag}`, invoiceFile),
       panCard: toUpload(`PAN Card ${tag}`, panCard),
       cheque: toUpload(`Cancelled Cheque ${tag}`, cheque),
       gstCertificate: toUpload(`GST Certificate ${tag}`, gstCertificate),

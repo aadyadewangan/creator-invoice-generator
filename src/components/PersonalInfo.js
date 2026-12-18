@@ -9,19 +9,18 @@ const PIN_HINTS = {
   error: "Couldn't look up, please fill city and state",
 };
 
-export default function PersonalInfo({ form, errors, handleChange, pinLookup }) {
+export default function PersonalInfo({ step, form, errors, handleChange, pinLookup }) {
+  const existing = form.creatorType === 'existing';
+  const brand = COMPANIES[form.company];
   return (
-    <Section step="1" title="Brand & personal details" description="Who you're billing, and your details as they appear on your PAN card.">
-      <Field label="Brand you worked with" error={errors.company}>
-        <div className="brand-picker">
+    <Section step={step} title="Brand & personal details" description="Who you're billing, and your details as they appear on your PAN card.">
+      <Field label="Brand you worked with" error={errors.company} hint={brand ? `Billed to ${brand.name}` : undefined}>
+        <select name="company" value={form.company} onChange={handleChange}>
+          <option value="">Select a brand</option>
           {Object.keys(COMPANIES).map((key) => (
-            <label key={key} className={`brand-option${form.company === key ? ' selected' : ''}`}>
-              <input type="radio" name="company" value={key} checked={form.company === key} onChange={handleChange} />
-              <span className="brand-name">{key}</span>
-              <span className="brand-legal">{COMPANIES[key].name}</span>
-            </label>
+            <option key={key} value={key}>{key}</option>
           ))}
-        </div>
+        </select>
       </Field>
 
       <Field label="Full name (as on PAN card)" error={errors.name}>
@@ -46,7 +45,7 @@ export default function PersonalInfo({ form, errors, handleChange, pinLookup }) 
           </select>
         </Field>
       </div>
-      <Field label="PAN number" error={errors.pan}>
+      <Field label={existing ? <>PAN number <span className="optional">Optional</span></> : 'PAN number'} error={errors.pan}>
         <input name="pan" maxLength={10} value={form.pan} onChange={handleChange} placeholder="ABCDE1234F" />
       </Field>
     </Section>

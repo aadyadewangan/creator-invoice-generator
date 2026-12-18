@@ -3,9 +3,9 @@ import { formatINR } from '../lib/format';
 import Field from './Field';
 import Section from './Section';
 
-export default function ServicesSection({ form, errors, handleChange, updateItem, addItem, removeItem }) {
+export default function ServicesSection({ step, form, errors, handleChange, updateItem, addItem, removeItem }) {
   return (
-    <Section step="2" title="Services provided" description="Add each deliverable as a separate line.">
+    <Section step={step} title="Services provided" description="Add each deliverable as a separate line.">
       <Field label="Product / campaign" error={errors.product}>
         <input name="product" value={form.product} onChange={handleChange} placeholder="e.g. Coffee Body Scrub" />
       </Field>

@@ -57,6 +57,9 @@ const COLUMNS = [
   ['GST Certificate', 'gstCertificate', 'link'],
   ['Signature', 'signature', 'link'],
   ['Drive Folder', 'folder', 'link'],
+  ['Creator Type', 'creatorType', 'text'],
+  ['Invoice Source', 'invoiceSource', 'text'],
+  ["Creator's Invoice No.", 'creatorInvoiceNumber', 'text'],
 ];
 
 const FILE_KEYS = ['invoicePdf', 'panCard', 'cheque', 'gstCertificate', 'signature'];

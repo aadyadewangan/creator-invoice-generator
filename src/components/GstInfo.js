@@ -2,9 +2,9 @@ import Field from './Field';
 import FileInput from './FileInput';
 import Section from './Section';
 
-export default function GstInfo({ form, errors, handleChange }) {
+export default function GstInfo({ step, form, errors, handleChange }) {
   return (
-    <Section step="3" title="GST details" badge="Optional" description="Only if you're registered under GST. 18% GST will be added on top.">
+    <Section step={step} title="GST details" badge="Optional" description="Only if you're registered under GST. 18% GST will be added on top.">
       <label className={`toggle-row${form.gstRegistered ? ' on' : ''}`}>
         <input type="checkbox" name="gstRegistered" checked={form.gstRegistered} onChange={handleChange} />
         <span className="toggle" aria-hidden="true" />

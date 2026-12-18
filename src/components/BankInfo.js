@@ -1,9 +1,15 @@
 import Field from './Field';
 import Section from './Section';
 
-export default function BankInfo({ form, errors, handleChange }) {
+export default function BankInfo({ step, form, errors, handleChange }) {
+  const existing = form.creatorType === 'existing';
   return (
-    <Section step="4" title="Bank details" description="Where the payment will be sent.">
+    <Section
+      step={step}
+      title="Bank details"
+      badge={existing ? 'Optional' : undefined}
+      description={existing ? 'We already have these. Fill them in only if they have changed.' : 'Where the payment will be sent.'}
+    >
       <div className="note">
         <strong>Important:</strong> the PAN card and the bank account / cancelled cheque must belong to the
         same person. Payments to someone else's account can't be processed.
