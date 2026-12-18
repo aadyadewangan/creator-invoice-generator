@@ -24,6 +24,7 @@ const INITIAL_FORM = {
   ownInvoiceNumber: '',
   ownAmount: '',
   company: '',
+  subject: '',
   name: '',
   addressLine: '',
   city: '',

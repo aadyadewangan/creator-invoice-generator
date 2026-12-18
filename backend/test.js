@@ -32,7 +32,7 @@ const payload = {
     gstRegistered: 'No', gstin: '', product: 'Body Wash', services: 'Instagram Reel x1 @ Rs.20000',
     taxable: 20000, cgst: 0, sgst: 0, igst: 0, gstTotal: 0, total: 20000,
     bankname: 'Test Creator', bank: 'HDFC Bank', branch: 'Bandra', accountNumber: '00012345678901', ifsc: 'HDFC0000123',
-    creatorType: 'Existing', invoiceSource: 'Generated here', creatorInvoiceNumber: '',
+    creatorType: 'Existing', invoiceSource: 'Generated here', creatorInvoiceNumber: '', subject: 'Reel for Body Wash',
   },
   files: {
     invoicePdf: { fileName: 'Invoice.pdf', mimeType: 'application/pdf', base64: pdf },
@@ -59,6 +59,7 @@ const payload = {
   assert.strictEqual(col('GST Certificate'), '');
   assert.match(col('Submitted At'), /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
   assert.strictEqual(col('Creator Type'), "'Existing");
+  assert.strictEqual(col('Subject'), "'Reel for Body Wash");
   console.log(`ok  save: folders, 3 uploads, ${COLUMNS.length}-column row`);
 
   // 2. Rejects bad input

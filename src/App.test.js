@@ -27,7 +27,7 @@ test('writes amounts in Indian words', () => {
 
 test('validation reports per-field errors, including service rows', () => {
   const errs = validate({
-    company: 'mCaffeine', name: 'A', addressLine: 'x', city: 'y', state: 'Goa', pincode: '12', pan: 'ABCDE1234F',
+    company: 'mCaffeine', subject: 's', name: 'A', addressLine: 'x', city: 'y', state: 'Goa', pincode: '12', pan: 'ABCDE1234F',
     product: 'p', bankname: 'A', bank: 'b', branch: 'c', accountNumber: '123456789', ifsc: 'HDFC0000123', panCard: {}, cheque: {},
     gstRegistered: false,
     items: [{ service: 'Instagram Reel', qty: '1', rate: '5000', details: '' }, { service: 'Other', qty: '0', rate: '', details: '' }],
@@ -47,15 +47,17 @@ test('pincode lookup maps India Post names onto the state list', async () => {
   expect(await lookupPincode('999999')).toBeNull();
 });
 
-const BASE = { company: 'Hyphen', name: 'A', addressLine: 'x', city: 'y', state: 'Goa', pincode: '403001', product: 'p', gstRegistered: false };
+const BASE = { company: 'Hyphen', subject: 'Reel for Sunscreen', pan: 'ABCDE1234F', name: 'A', addressLine: 'x', city: 'y', state: 'Goa', pincode: '403001', product: 'p', gstRegistered: false };
 
-test('existing creators can skip PAN and bank details, but what they type is still checked', () => {
+test('existing creators can skip bank details, but PAN and subject are always required', () => {
   const items = [{ service: 'Instagram Reel', qty: '1', rate: '5000', details: '' }];
   expect(validate({ ...BASE, creatorType: 'existing', invoiceSource: 'generate', items })).toEqual({});
   expect(validate({ ...BASE, creatorType: 'existing', invoiceSource: 'generate', items, pan: 'BAD', ifsc: 'X' }))
     .toEqual({ pan: 'Invalid PAN (format: ABCDE1234F)', ifsc: 'Invalid IFSC (format: SBIN0001234)' });
+  expect(validate({ ...BASE, creatorType: 'existing', invoiceSource: 'upload', items, pan: '', subject: ' ', ownInvoice: {}, ownAmount: '1' }))
+    .toEqual({ pan: 'Required', subject: 'Required' });
   const newErrs = validate({ ...BASE, creatorType: 'new', invoiceSource: 'generate', items });
-  expect(Object.keys(newErrs).sort()).toEqual(['accountNumber', 'bank', 'bankname', 'branch', 'cheque', 'ifsc', 'pan', 'panCard']);
+  expect(Object.keys(newErrs).sort()).toEqual(['accountNumber', 'bank', 'bankname', 'branch', 'cheque', 'ifsc', 'panCard']);
 });
 
 test('uploading an own invoice needs the file and total, not service rows', () => {

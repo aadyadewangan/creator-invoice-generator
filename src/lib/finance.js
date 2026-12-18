@@ -28,6 +28,7 @@ export function buildFinancePayload({ form, tax, invoiceNumber, invoiceDate, inv
       invoiceNumber,
       invoiceDate: isoDate(invoiceDate),
       company: form.company,
+      subject: form.subject,
       name: form.name,
       addressLine: form.addressLine,
       city: form.city,

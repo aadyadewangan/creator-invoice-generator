@@ -59,6 +59,7 @@ const COLUMNS = [
   ['Creator Type', 'creatorType', 'text'],
   ['Invoice Source', 'invoiceSource', 'text'],
   ["Creator's Invoice No.", 'creatorInvoiceNumber', 'text'],
+  ['Subject', 'subject', 'text'],
 ];
 
 function doPost(e) {

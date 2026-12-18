@@ -6,10 +6,10 @@ const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const PINCODE_RE = /^[1-9][0-9]{5}$/;
 const ACCOUNT_RE = /^[0-9]{9,18}$/;
 
-const ALWAYS_REQUIRED = ['company', 'name', 'addressLine', 'city', 'state', 'pincode', 'product'];
+const ALWAYS_REQUIRED = ['company', 'subject', 'name', 'addressLine', 'city', 'state', 'pincode', 'pan', 'product'];
 // New creators must give these. Existing creators may skip them (we have them on file),
 // but anything they do type in is still format-checked.
-const NEW_CREATOR_REQUIRED = ['pan', 'bankname', 'bank', 'branch', 'accountNumber', 'ifsc', 'panCard', 'cheque'];
+const NEW_CREATOR_REQUIRED = ['bankname', 'bank', 'branch', 'accountNumber', 'ifsc', 'panCard', 'cheque'];
 
 const isEmpty = (v) => !v || (typeof v === 'string' && !v.trim());
 

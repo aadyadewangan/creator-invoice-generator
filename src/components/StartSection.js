@@ -3,7 +3,7 @@ import Section from './Section';
 
 const CREATOR_TYPES = [
   ['new', 'New creator', 'First time working with us'],
-  ['existing', 'Existing creator', 'We already have your PAN and bank details'],
+  ['existing', 'Existing creator', 'We already have your bank details'],
 ];
 
 const INVOICE_SOURCES = [

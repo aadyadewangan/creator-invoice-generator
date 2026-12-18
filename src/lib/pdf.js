@@ -144,6 +144,18 @@ export function buildInvoicePdf({ form, company, tax, invoiceNumber, invoiceDate
   const h2 = drawParty(doc, M + colW + 8, y, colW, 'BILLED TO', company.name, toLines);
   y += Math.max(h1, h2) + 8;
 
+  // ── Subject ──
+  if (form.subject) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(...DARK);
+    doc.text('Subject:', M, y);
+    doc.setFont('helvetica', 'normal');
+    const subj = doc.splitTextToSize(form.subject, W - 2 * M - 18);
+    doc.text(subj, M + 16, y);
+    y += subj.length * 4.6 + 4;
+  }
+
   // ── Line items ──
   autoTable(doc, {
     startY: y,

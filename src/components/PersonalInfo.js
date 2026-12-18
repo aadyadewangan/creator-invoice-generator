@@ -10,7 +10,6 @@ const PIN_HINTS = {
 };
 
 export default function PersonalInfo({ step, form, errors, handleChange, pinLookup }) {
-  const existing = form.creatorType === 'existing';
   const brand = COMPANIES[form.company];
   return (
     <Section step={step} title="Brand & personal details" description="Who you're billing, and your details as they appear on your PAN card.">
@@ -21,6 +20,9 @@ export default function PersonalInfo({ step, form, errors, handleChange, pinLook
             <option key={key} value={key}>{key}</option>
           ))}
         </select>
+      </Field>
+      <Field label="Subject" error={errors.subject}>
+        <input name="subject" value={form.subject} onChange={handleChange} placeholder="e.g. Instagram collaboration for Coffee Body Scrub, Dec 2026" />
       </Field>
 
       <Field label="Full name (as on PAN card)" error={errors.name}>
@@ -45,7 +47,7 @@ export default function PersonalInfo({ step, form, errors, handleChange, pinLook
           </select>
         </Field>
       </div>
-      <Field label={existing ? <>PAN number <span className="optional">Optional</span></> : 'PAN number'} error={errors.pan}>
+      <Field label="PAN number" error={errors.pan}>
         <input name="pan" maxLength={10} value={form.pan} onChange={handleChange} placeholder="ABCDE1234F" />
       </Field>
     </Section>
